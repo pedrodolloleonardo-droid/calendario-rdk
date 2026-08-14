@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calendário RDK</title>
+<style>
+:root{
+  --bg-0:#0a0d1c; --bg-1:#12152b; --card:#171b33; --card-2:#1d2240;
+  --line:rgba(255,255,255,.08); --line-2:rgba(255,255,255,.16);
+  --text:#e8eaf6; --dim:#9aa0c3; --faint:#6b7194;
+  --brand:#7c5cff; --brand-2:#e8b93b;
+  --ok:#34d399; --warn:#f5b301; --bad:#f87171;
+  --r:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg-1)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  background:
+    radial-gradient(1100px 560px at 85% -10%, rgba(124,92,255,.20), transparent 60%),
+    radial-gradient(800px 460px at 0% 8%, rgba(232,185,59,.07), transparent 55%),
+    linear-gradient(160deg,var(--bg-0) 0%,var(--bg-1) 100%);
+  background-attachment:fixed;min-height:100vh;color:var(--text);
+  padding:16px 12px 90px;font-size:15px;line-height:1.45;
+}
+.wrap{max-width:1080px;margin:0 auto}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.logo{width:46px;height:46px;border-radius:13px;flex:none;display:grid;place-items:center;
+  background:linear-gradient(145deg,var(--brand),#4b2fd6);font-weight:800;letter-spacing:.5px;
+  font-size:15px;color:#fff;overflow:hidden;box-shadow:0 6px 18px rgba(124,92,255,.35)}
+.logo img{width:100%;height:100%;object-fit:cover}
+.ttl{flex:1;min-width:150px}
+.ttl h1{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.ttl p{font-size:12.5px;color:var(--faint)}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ico{width:40px;height:40px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+  display:grid;place-items:center;font-size:16px;transition:.15s}
+.ico:hover{background:var(--card-2);border-color:var(--line-2)}
+.ico.on{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.4)}
+
+/* ---------- next up ---------- */
+.next{background:linear-gradient(135deg,rgba(124,92,255,.20),rgba(232,185,59,.07));
+  border:1px solid rgba(124,92,255,.32);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.next .lbl{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--brand-2);font-weight:700}
+.next .nm{font-size:17px;font-weight:700}
+.next .meta{font-size:13px;color:var(--dim)}
+.next .cd{margin-left:auto;text-align:right}
+.next .cd b{font-size:22px;font-weight:800;display:block;line-height:1.1}
+.next .cd span{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:1px}
+
+/* ---------- toolbar ---------- */
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.tabs button{padding:7px 14px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--dim);transition:.15s}
+.tabs button.on{background:var(--brand);color:#fff}
+.nav{display:flex;align-items:center;gap:6px;margin-left:auto}
+.nav button{width:34px;height:34px;border-radius:10px;background:var(--card);border:1px solid var(--line);
+  display:grid;place-items:center;font-size:15px}
+.nav .today{width:auto;padding:0 12px;font-size:13px;font-weight:600}
+.period{font-size:16px;font-weight:700;min-width:135px;text-align:center;text-transform:capitalize}
+.search{flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);border-radius:11px;
+  padding:9px 12px;font-size:14px;outline:none}
+.search:focus{border-color:var(--brand)}
+
+/* ---------- legend ---------- */
+.legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.legend::-webkit-scrollbar{height:0}
+.lg{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:20px;font-size:12.5px;
+  font-weight:600;border:1px solid var(--line);background:var(--card);transition:.15s;opacity:.42}
+.lg.on{opacity:1}
+.lg .dot{width:9px;height:9px;border-radius:50%;flex:none}
+.lg-sep{width:1px;background:var(--line);margin:2px 4px}
+
+/* ---------- month ---------- */
+.grid-head{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:5px}
+.grid-head div{text-align:center;font-size:11px;font-weight:700;color:var(--faint);
+  text-transform:uppercase;letter-spacing:.8px;padding:3px 0}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cell{background:var(--card);border:1px solid var(--line);border-radius:11px;min-height:96px;padding:6px 5px;
+  display:flex;flex-direction:column;gap:3px;transition:.12s;overflow:hidden}
+.cell:hover{border-color:var(--line-2);background:var(--card-2)}
+.cell.out{opacity:.34}
+.cell.today{border-color:var(--brand-2);box-shadow:0 0 0 1px rgba(232,185,59,.28) inset}
+.cell .dn{font-size:12.5px;font-weight:700;color:var(--dim);padding-left:2px}
+.cell.today .dn{color:var(--brand-2)}
+.chips{display:flex;flex-direction:column;gap:3px;min-width:0}
+.chip{font-size:10.5px;font-weight:600;padding:3px 6px;border-radius:6px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;border-left:3px solid;line-height:1.3}
+.chip.cancel{text-decoration:line-through;opacity:.5}
+.more{font-size:10px;color:var(--faint);padding-left:4px;font-weight:600}
+
+/* ---------- week ---------- */
+.week{display:flex;flex-direction:column;gap:9px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.day.today{border-color:var(--brand-2)}
+.day-h{display:flex;align-items:center;gap:9px;padding:10px 14px;background:rgba(255,255,255,.025);
+  border-bottom:1px solid var(--line)}
+.day-h b{font-size:14px;text-transform:capitalize}
+.day-h span{font-size:12.5px;color:var(--faint)}
+.day-h .add{margin-left:auto;font-size:12px;color:var(--brand);font-weight:700;padding:4px 8px;border-radius:8px}
+.day-b{padding:8px;display:flex;flex-direction:column;gap:7px}
+.ev{display:flex;gap:11px;padding:10px 11px;border-radius:10px;background:var(--card-2);
+  border-left:4px solid;transition:.12s;align-items:flex-start}
+.ev:hover{transform:translateX(2px)}
+.ev .hr{font-size:12px;font-weight:700;color:var(--dim);min-width:44px;padding-top:1px}
+.ev .bd{flex:1;min-width:0}
+.ev .bd b{font-size:14px;font-weight:700;display:block}
+.ev .bd .sub{font-size:12px;color:var(--faint);margin-top:2px}
+.ev .bd .obs{font-size:12px;color:var(--dim);margin-top:5px;padding-left:9px;border-left:2px solid var(--line-2)}
+.tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;
+  text-transform:uppercase;letter-spacing:.5px;margin-left:6px;vertical-align:1px}
+.empty{padding:16px;text-align:center;color:var(--faint);font-size:13px}
+
+/* ---------- year ---------- */
+.year{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.mini{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.mini h4{font-size:13px;font-weight:700;text-align:center;margin-bottom:7px;text-transform:capitalize;color:var(--brand-2)}
+.mini .mh,.mini .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.mini .mh div{font-size:8.5px;text-align:center;color:var(--faint);font-weight:700}
+.mini .md{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  font-size:9.5px;border-radius:4px;color:var(--dim);gap:1px;transition:.12s}
+.mini .md:hover{background:var(--card-2)}
+.mini .md.out{opacity:.2}
+.mini .md.today{background:rgba(232,185,59,.2);color:var(--brand-2);font-weight:800}
+.mini .dots{display:flex;gap:1.5px;height:3px}
+.mini .dots i{width:3px;height:3px;border-radius:50%}
+
+/* ---------- modal ---------- */
+.ov{position:fixed;inset:0;background:rgba(4,6,15,.78);backdrop-filter:blur(5px);z-index:60;
+  display:none;align-items:flex-end;justify-content:center;padding:0}
+.ov.on{display:flex}
+.sheet{background:var(--bg-1);border:1px solid var(--line-2);border-radius:20px 20px 0 0;width:100%;
+  max-width:600px;max-height:92vh;overflow-y:auto;padding:18px 18px 26px;animation:up .22s ease}
+@keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+@media(min-width:640px){.ov{align-items:center;padding:20px}.sheet{border-radius:18px}}
+.sheet-h{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.sheet-h h3{font-size:17px;font-weight:800;flex:1}
+.x{width:32px;height:32px;border-radius:9px;background:var(--card);display:grid;place-items:center;font-size:15px}
+label{display:block;font-size:11.5px;font-weight:700;color:var(--dim);text-transform:uppercase;
+  letter-spacing:.7px;margin:12px 0 5px}
+input[type=text],input[type=date],input[type=time],input[type=password],select,textarea{
+  width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+  outline:none;font-size:14.5px;transition:.15s}
+input:focus,select:focus,textarea:focus{border-color:var(--brand);background:var(--card-2)}
+textarea{resize:vertical;min-height:74px;line-height:1.5}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.pick{display:flex;gap:6px;flex-wrap:wrap}
+.pick button{padding:8px 11px;border-radius:9px;font-size:12.5px;font-weight:600;border:1px solid var(--line);
+  background:var(--card);display:inline-flex;align-items:center;gap:6px;transition:.15s}
+.pick button.on{border-width:2px;padding:7px 10px}
+.btns{display:flex;gap:9px;margin-top:20px}
+.btn{flex:1;padding:12px;border-radius:11px;font-weight:700;font-size:14.5px;transition:.15s;
+  background:var(--card);border:1px solid var(--line)}
+.btn:hover{background:var(--card-2)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.dan{background:rgba(248,113,113,.13);border-color:rgba(248,113,113,.35);color:var(--bad);flex:0 0 auto;padding:12px 16px}
+.hint{font-size:12px;color:var(--faint);margin-top:6px;line-height:1.5}
+.box{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:12px;margin-top:10px}
+.box h5{font-size:12.5px;font-weight:700;color:var(--brand-2);margin-bottom:7px}
+.warn-box{background:rgba(245,179,1,.09);border:1px solid rgba(245,179,1,.28);border-radius:11px;
+  padding:11px 13px;font-size:12.5px;color:#f0d18a;line-height:1.55;margin-top:10px}
+
+/* ---------- fab / toast / misc ---------- */
+.fab{position:fixed;right:18px;bottom:18px;height:52px;padding:0 20px;border-radius:26px;
+  background:linear-gradient(145deg,var(--brand),#4b2fd6);color:#fff;font-weight:700;font-size:15px;
+  box-shadow:0 10px 26px rgba(124,92,255,.45);display:none;align-items:center;gap:8px;z-index:40}
+.fab.on{display:flex}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:var(--card-2);
+  border:1px solid var(--line-2);border-radius:11px;padding:11px 18px;font-size:13.5px;font-weight:600;
+  z-index:80;opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(-6px)}
+.sync{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--faint);font-weight:600}
+.sync i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.sync.ok i{background:var(--ok)}.sync.err i{background:var(--bad)}
+.foot{text-align:center;font-size:11.5px;color:var(--faint);margin-top:28px;line-height:1.7}
+
+@media(max-width:560px){
+  body{padding:12px 9px 90px}
+  /* legenda vira faixa deslizante em vez de ocupar meia tela */
+  .legend{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+    mask-image:linear-gradient(90deg,#000 88%,transparent)}
+  .lg{flex:none}
+  .lg-sep{flex:none;height:22px;align-self:center}
+  /* no mês, os chips viram só o ícone colorido (o texto não cabe) */
+  .cell{min-height:66px;border-radius:9px;padding:4px 3px;gap:2px}
+  .cell .dn{font-size:11px}
+  .chips{flex-direction:row;flex-wrap:wrap;gap:2px}
+  .chip{font-size:11px;padding:1px 4px;border-left-width:2px;border-radius:5px}
+  .chip .ct{display:none}
+  .more{font-size:9px}
+  .period{min-width:105px;font-size:15px}
+  .next .cd{margin-left:0;text-align:left}
+  .fab{height:48px;padding:0 17px;font-size:14.5px;right:14px;bottom:14px}
+}
+@media print{
+  body{background:#fff;color:#000;padding:0}
+  .top-actions,.bar,.fab,.next .cd,.ov,.foot{display:none!important}
+  .cell,.day,.mini{border-color:#bbb;background:#fff;break-inside:avoid}
+  .chip{color:#000!important;background:#eee!important}
+  .ttl h1{color:#000}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div class="logo" id="logoBox">RDK</div>
+    <div class="ttl">
+      <h1 id="grpNome">Calendário RDK</h1>
+      <p><span id="syncBadge" class="sync"><i></i><span>local</span></span> · <span id="lockTxt">somente leitura</span></p>
+    </div>
+    <div class="top-actions">
+      <button class="ico" id="btnLock" title="Modo líder">🔒</button>
+      <button class="ico" id="btnShare" title="Compartilhar link">🔗</button>
+      <button class="ico" id="btnCfg" title="Configurações">⚙️</button>
+    </div>
+  </div>
+
+  <div class="next" id="nextBox" style="display:none"></div>
+
+  <div class="bar">
+    <div class="tabs">
+      <button data-v="semana">Semana</button>
+      <button data-v="mes" class="on">Mês</button>
+      <button data-v="ano">Ano</button>
+    </div>
+    <div class="nav">
+      <button id="prev">‹</button>
+      <div class="period" id="period"></div>
+      <button id="next">›</button>
+      <button class="today" id="hoje">Hoje</button>
+    </div>
+  </div>
+  <div class="bar"><input class="search" id="busca" placeholder="🔎 Buscar evento, local, observação..."></div>
+
+  <div class="legend" id="legend"></div>
+  <div id="view"></div>
+
+  <div class="foot">
+    Calendário do grupo RDK · feito para durar o ano inteiro<br>
+    <span style="opacity:.7">Dica: use “Adicionar ao meu calendário” para receber os lembretes no celular.</span>
+  </div>
+</div>
+
+<button class="fab" id="fab">＋ Evento</button>
+<div class="toast" id="toast"></div>
+
+<!-- ===== modal genérico ===== -->
+<div class="ov" id="ov"><div class="sheet" id="sheet"></div></div>
+
+<script>
+/* =========================================================
+   CONFIGURAÇÃO — tipos de evento e públicos
+   ========================================================= */
+const TIPOS = [
+  {id:'culto',    nome:'Encontro de sexta', cor:'#7c5cff', ico:'✝️'},
+  {id:'pizzada',  nome:'Pizzada',           cor:'#ff8a3d', ico:'🍕'},
+  {id:'gp',       nome:'Grupo pequeno',     cor:'#34d399', ico:'🏠'},
+  {id:'acamp',    nome:'Acampamento',       cor:'#38bdf8', ico:'⛺'},
+  {id:'chacara',  nome:'Dia na chácara',    cor:'#c08552', ico:'🌳'},
+  {id:'reuniao',  nome:'Reunião/treino',    cor:'#e8b93b', ico:'📋'},
+  {id:'especial', nome:'Evento especial',   cor:'#f472b6', ico:'⭐'}
+];
+const PUBLICOS = [
+  {id:'todos',   nome:'Todos',        curto:'',           cor:'transparent'},
+  {id:'lideres', nome:'Só líderes',   curto:'LÍDERES',    cor:'#e8b93b'},
+  {id:'volunt',  nome:'Só voluntários',curto:'VOLUNTÁRIOS',cor:'#38bdf8'},
+  {id:'equipe',  nome:'Líderes + voluntários', curto:'EQUIPE', cor:'#a78bfa'}
+];
+const DIAS   = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const DIAS_C = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MESES  = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+
+const tipo = id => TIPOS.find(t=>t.id===id) || TIPOS[0];
+const pub  = id => PUBLICOS.find(p=>p.id===id) || PUBLICOS[0];
+
+/* =========================================================
+   ESTADO
+   ========================================================= */
+const VAZIO = () => ({
+  v:1,
+  cfg:{nome:'Calendário RDK', logo:'', cor:'#7c5cff', pin:''},
+  recorrencias:[{
+    id:'sexta', ativo:true, titulo:'Encontro RDK', tipoId:'culto', publicoId:'todos',
+    diaSemana:5, hi:'20:00', hf:'22:30', local:'Igreja', resp:'', obs:'',
+    inicio:'', fim:''
+  }],
+  eventos:[],
+  ovr:{},            // exceções/edições de ocorrências recorrentes
+  ts:0
+});
+
+let S = VAZIO();
+let vista = 'mes';
+let ref = new Date();
+let liberado = false;
+let filtroT = new Set(TIPOS.map(t=>t.id));
+let filtroP = new Set(PUBLICOS.map(p=>p.id));
+let busca = '';
+
+/* =========================================================
+   DATAS (sempre em horário local, sem UTC)
+   ========================================================= */
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const pymd = s => {const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c);};
+const hoje = () => ymd(new Date());
+const addD = (d,n) => {const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const inicioSemana = d => addD(d,-d.getDay());
+const fmtBR = s => {const d=pymd(s);return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;};
+
+/* =========================================================
+   PERSISTÊNCIA — local sempre; Supabase quando configurado
+   ========================================================= */
+const LS = 'rdk_calendario_v1';
+const CFG_LS = 'rdk_conexao_v1';
+/* alguns navegadores bloqueiam o armazenamento (aba anônima, iframe) — nunca deixar quebrar a página */
+const guardaLer = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
+const guardaEscrever = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
+
+/* ⬇️ PREENCHA AQUI para que TODOS já abram o calendário conectado.
+   Estes dois valores são públicos por natureza (a chave anon foi feita
+   para ficar no navegador); a segurança real está nas regras do banco,
+   que só aceitam escrita de quem está logado. */
+const NUVEM_PADRAO = { url:'', key:'' };
+
+let conn = JSON.parse(guardaLer(CFG_LS) || 'null') || Object.assign({}, NUVEM_PADRAO);
+let syncTimer = null;
+
+const temNuvem = () => !!(conn.url && conn.key);
+
+function salvarLocal(){ guardaEscrever(LS, JSON.stringify(S)); }
+
+function carregarLocal(){
+  try{ const r = guardaLer(LS); if(r) S = Object.assign(VAZIO(), JSON.parse(r)); }
+  catch(e){ console.warn('estado local inválido', e); }
+}
+
+function badge(cls, txt){
+  const b = document.getElementById('syncBadge');
+  b.className = 'sync ' + cls;
+  b.lastElementChild.textContent = txt;
+}
+
+/* leitura é pública: usa a chave anon */
+async function nuvemGet(){
+  const r = await fetch(`${conn.url}/rest/v1/rdk_calendario?id=eq.principal&select=dados,ts`, {
+    headers:{apikey:conn.key, Authorization:`Bearer ${conn.key}`}
+  });
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  const j = await r.json();
+  return j[0] || null;
+}
+
+/* escrita exige usuário logado: o banco recusa a chave anon */
+async function nuvemPut(tentouRenovar){
+  if(!sessao) throw new Error('sem sessão');
+  const r = await fetch(`${conn.url}/rest/v1/rdk_calendario`, {
+    method:'POST',
+    headers:{
+      apikey:conn.key, Authorization:`Bearer ${sessao.access_token}`,
+      'Content-Type':'application/json', Prefer:'resolution=merge-duplicates'
+    },
+    body: JSON.stringify({id:'principal', dados:S, ts:S.ts})
+  });
+  if(r.status===401 && !tentouRenovar && await renovarSessao()) return nuvemPut(true);
+  if(!r.ok) throw new Error('HTTP '+r.status);
+}
+
+async function puxar(silencioso){
+  if(!temNuvem()) return;
+  try{
+    const linha = await nuvemGet();
+    if(linha && linha.dados && (linha.ts||0) > (S.ts||0)){
+      S = Object.assign(VAZIO(), linha.dados);
+      salvarLocal(); aplicarCfg(); render();
+      if(!silencioso) toast('Calendário atualizado');
+    }
+    badge('ok','sincronizado');
+  }catch(e){ badge('err','sem conexão'); }
+}
+
+async function salvar(){
+  S.ts = Date.now();
+  salvarLocal();
+  if(temNuvem()){
+    try{ await nuvemPut(); badge('ok','sincronizado'); }
+    catch(e){
+      badge('err','salvo só aqui');
+      const semLogin = String(e.message||'').includes('sem sessão');
+      const semPermissao = String(e.message||'').match(/40[13]/);
+      toast(semLogin ? 'Entre com sua conta de líder para publicar'
+          : semPermissao ? 'Sua conta não tem permissão para editar'
+          : 'Sem conexão — salvo neste aparelho');
+      if(semLogin) abrirLogin();
+    }
+  }
+  render();
+}
+
+function ligarSync(){
+  clearInterval(syncTimer);
+  if(temNuvem()){ badge('ok','nuvem'); puxar(true); syncTimer = setInterval(()=>puxar(true), 30000); }
+  else badge('','só neste aparelho');
+}
+
+/* =========================================================
+   CONTAS DE LÍDER — login real (Supabase Auth)
+   Sem login: somente leitura. Com login: edição.
+   A regra vale no banco, não só na tela.
+   ========================================================= */
+const SESS_LS = 'rdk_sessao_v1';
+let sessao = null;
+
+function guardarSessao(s){
+  sessao = s;
+  if(s) guardaEscrever(SESS_LS, JSON.stringify(s));
+  else { try{ localStorage.removeItem(SESS_LS); }catch(e){} }
+}
+
+async function authPost(caminho, corpo){
+  const r = await fetch(`${conn.url}/auth/v1/${caminho}`, {
+    method:'POST',
+    headers:{apikey:conn.key, 'Content-Type':'application/json'},
+    body: JSON.stringify(corpo)
+  });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw Object.assign(new Error(j.error_description || j.msg || j.message || 'Falha'), {status:r.status, corpo:j});
+  return j;
+}
+
+function daSessao(j, email){
+  return {
+    access_token: j.access_token,
+    refresh_token: j.refresh_token,
+    expira_em: Date.now() + ((j.expires_in || 3600) * 1000) - 60000,
+    email: (j.user && j.user.email) || email || ''
+  };
+}
+
+async function entrar(email, senha){
+  const j = await authPost('token?grant_type=password', {email, password:senha});
+  guardarSessao(daSessao(j, email));
+  return sessao;
+}
+
+async function criarConta(email, senha){
+  const j = await authPost('signup', {email, password:senha});
+  if(j.access_token){ guardarSessao(daSessao(j, email)); return true; }
+  return false;   // precisa confirmar o e-mail antes
+}
+
+async function recuperarSenha(email){
+  await authPost('recover', {email});
+}
+
+async function renovarSessao(){
+  if(!sessao || !sessao.refresh_token) return false;
+  try{
+    const j = await authPost('token?grant_type=refresh_token', {refresh_token: sessao.refresh_token});
+    guardarSessao(daSessao(j, sessao.email));
+    return true;
+  }catch(e){ guardarSessao(null); return false; }
+}
+
+async function sair(){
+  const s = sessao;
+  guardarSessao(null);
+  liberado = false;
+  atualizarTrava(); render();
+  if(s && temNuvem()){
+    try{ await fetch(`${conn.url}/auth/v1/logout`, {method:'POST',
+      headers:{apikey:conn.key, Authorization:`Bearer ${s.access_token}`}}); }catch(e){}
+  }
+  toast('Você saiu');
+}
+
+async function restaurarSessao(){
+  if(!temNuvem()) return;
+  let s = null;
+  try{ s = JSON.parse(guardaLer(SESS_LS) || 'null'); }catch(e){}
+  if(!s) return;
+  sessao = s;
+  if(Date.now() > s.expira_em && !(await renovarSessao())) return;
+  liberado = true;
+  atualizarTrava();
+}
+
+function msgErroAuth(e){
+  const t = String(e && e.message || '').toLowerCase();
+  if(t.includes('invalid login')) return 'E-mail ou senha incorretos';
+  if(t.includes('email not confirmed')) return 'Confirme o e-mail antes de entrar (veja sua caixa de entrada)';
+  if(t.includes('already registered')) return 'Esse e-mail já tem conta — use Entrar';
+  if(t.includes('signups not allowed') || t.includes('signup is disabled')) return 'Novas contas estão fechadas — peça a um líder para criar a sua';
+  if(t.includes('password')) return 'A senha precisa de pelo menos 6 caracteres';
+  if(t.includes('rate') || (e && e.status===429)) return 'Muitas tentativas — aguarde um minuto';
+  if(t.includes('failed to fetch')) return 'Sem conexão com o servidor';
+  return e && e.message ? e.message : 'Não foi possível';
+}
+
+/* =========================================================
+   PIN — trava usada só quando não há nuvem configurada
+   ========================================================= */
+async function hash(txt){
+  try{
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rdk::'+txt));
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){
+    let h=5381; for(const c of ('rdk::'+txt)) h=((h<<5)+h+c.charCodeAt(0))>>>0;
+    return 'f'+h.toString(16);
+  }
+}
+
+function atualizarTrava(){
+  const b = document.getElementById('btnLock');
+  b.textContent = liberado ? '🔓' : '🔒';
+  b.classList.toggle('on', liberado);
+  b.title = liberado ? 'Sair' : 'Entrar como líder';
+  document.getElementById('lockTxt').textContent =
+    liberado ? (sessao && sessao.email ? sessao.email : 'modo líder — pode editar')
+             : 'somente leitura';
+  document.getElementById('fab').classList.toggle('on', liberado);
+}
+
+/* =========================================================
+   OCORRÊNCIAS — expande eventos avulsos + recorrências
+   ========================================================= */
+function ocorrencias(de, ate){
+  const out = [];
+  const d0 = pymd(de), d1 = pymd(ate);
+
+  // avulsos (podem durar vários dias)
+  for(const e of S.eventos){
+    const ini = pymd(e.data), fim = pymd(e.fim || e.data);
+    const total = Math.round((fim-ini)/86400000)+1;
+    for(let i=0;i<total;i++){
+      const d = addD(ini,i);
+      if(d<d0 || d>d1) continue;
+      out.push(Object.assign({}, e, {
+        _id:e.id, _data:ymd(d), _rec:false,
+        _parte: total>1 ? `dia ${i+1}/${total}` : '',
+        _dia: i+1, _total: total,
+        _iniData: e.data, _fimData: e.fim || e.data, _iniHora: e.hi, _fimHora: e.hf,
+        _hi: total>1 ? (i===0 ? e.hi : '') : e.hi,
+        _hf: total>1 ? (i===total-1 ? e.hf : '') : e.hf
+      }));
+    }
+  }
+
+  // recorrências semanais
+  for(const r of S.recorrencias){
+    if(!r.ativo) continue;
+    for(let d=new Date(d0); d<=d1; d=addD(d,1)){
+      if(d.getDay()!==r.diaSemana) continue;
+      const s = ymd(d);
+      if(r.inicio && s<r.inicio) continue;
+      if(r.fim && s>r.fim) continue;
+      const oid = `r:${r.id}:${s}`;
+      const ex = S.ovr[oid] || {};
+      if(ex.removido) continue;
+      out.push({
+        _id:oid, _data:s, _rec:true, _parte:'',
+        titulo: ex.titulo ?? r.titulo,
+        tipoId: ex.tipoId ?? r.tipoId,
+        publicoId: ex.publicoId ?? r.publicoId,
+        local: ex.local ?? r.local,
+        resp:  ex.resp  ?? r.resp,
+        obs:   ex.obs   ?? r.obs,
+        status: ex.status ?? 'ok',
+        _hi: ex.hi ?? r.hi,
+        _hf: ex.hf ?? r.hf
+      });
+    }
+  }
+
+  return out.filter(passaFiltro).sort((a,b)=> (a._data+ (a._hi||'99')).localeCompare(b._data+(b._hi||'99')));
+}
+
+function passaFiltro(o){
+  if(!filtroT.has(o.tipoId)) return false;
+  if(!filtroP.has(o.publicoId)) return false;
+  if(busca){
+    const t = `${o.titulo} ${o.local||''} ${o.obs||''} ${o.resp||''} ${tipo(o.tipoId).nome}`.toLowerCase();
+    if(!t.includes(busca)) return false;
+  }
+  return true;
+}
+
+const porDia = list => list.reduce((m,o)=>((m[o._data]=m[o._data]||[]).push(o),m),{});
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function render(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.v===vista));
+  renderLegenda();
+  renderProximo();
+  if(vista==='mes') renderMes();
+  else if(vista==='semana') renderSemana();
+  else renderAno();
+}
+
+function renderLegenda(){
+  const el = document.getElementById('legend');
+  el.innerHTML =
+    TIPOS.map(t=>`<button class="lg ${filtroT.has(t.id)?'on':''}" data-t="${t.id}">
+        <span class="dot" style="background:${t.cor}"></span>${t.ico} ${t.nome}</button>`).join('') +
+    `<div class="lg-sep"></div>` +
+    PUBLICOS.filter(p=>p.id!=='todos').map(p=>`<button class="lg ${filtroP.has(p.id)?'on':''}" data-p="${p.id}">
+        <span class="dot" style="background:${p.cor}"></span>${p.nome}</button>`).join('');
+  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.t;
+    filtroT.has(id)?filtroT.delete(id):filtroT.add(id);
+    if(!filtroT.size) filtroT=new Set(TIPOS.map(t=>t.id));
+    render();
+  });
+  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.p;
+    filtroP.has(id)?filtroP.delete(id):filtroP.add(id);
+    render();
+  });
+}
+
+function renderProximo(){
+  const box = document.getElementById('nextBox');
+  const h = hoje();
+  const prox = ocorrencias(h, ymd(addD(new Date(),120))).filter(o=>o.status!=='cancelado')[0];
+  if(!prox){ box.style.display='none'; return; }
+  const t = tipo(prox.tipoId);
+  const dias = Math.round((pymd(prox._data) - pymd(h))/86400000);
+  const cd = dias<=0 ? 'HOJE' : dias===1 ? 'AMANHÃ' : dias;
+  box.style.display='flex';
+  box.innerHTML = `
+    <div>
+      <div class="lbl">Próximo encontro</div>
+      <div class="nm">${t.ico} ${esc(prox.titulo)}</div>
+      <div class="meta">${DIAS[pymd(prox._data).getDay()]}, ${fmtBR(prox._data)}${prox._hi?` · ${prox._hi}${prox._hf?'–'+prox._hf:''}`:''}${prox.local?` · ${esc(prox.local)}`:''}</div>
+    </div>
+    <div class="cd"><b>${cd}</b><span>${typeof cd==='number'?'dias':'&nbsp;'}</span></div>`;
+  box.onclick = ()=>abrirEvento(prox);
+}
+
+function renderMes(){
+  const y=ref.getFullYear(), m=ref.getMonth();
+  document.getElementById('period').textContent = `${MESES[m]} ${y}`;
+  const ini = inicioSemana(new Date(y,m,1));
+  const fimMes = new Date(y,m+1,0);
+  const cels = Math.ceil((Math.round((fimMes-ini)/86400000)+1)/7)*7;
+  const mapa = porDia(ocorrencias(ymd(ini), ymd(addD(ini,cels-1))));
+  const h = hoje();
+
+  let html = `<div class="grid-head">${DIAS_C.map(d=>`<div>${d}</div>`).join('')}</div><div class="month">`;
+  for(let i=0;i<cels;i++){
+    const d = addD(ini,i), s = ymd(d);
+    const evs = mapa[s]||[];
+    html += `<div class="cell ${d.getMonth()!==m?'out':''} ${s===h?'today':''}" data-d="${s}">
+      <div class="dn">${d.getDate()}</div>
+      <div class="chips">${evs.slice(0,4).map(o=>{const t=tipo(o.tipoId);
+        return `<div class="chip ${o.status==='cancelado'?'cancel':''}" data-o="${o._id}" title="${esc(o.titulo)}"
+          style="border-color:${t.cor};background:${t.cor}22;color:${t.cor}"><span class="ci">${t.ico}</span><span class="ct"> ${esc(o.titulo)}</span></div>`;}).join('')}</div>
+      ${evs.length>4?`<div class="more">+${evs.length-4}</div>`:''}
+    </div>`;
+  }
+  html += '</div>';
+  const v = document.getElementById('view');
+  v.innerHTML = html;
+  v.querySelectorAll('.cell').forEach(c=>c.onclick=()=>abrirDia(c.dataset.d));
+  v.querySelectorAll('.chip').forEach(c=>c.onclick=ev=>{
+    ev.stopPropagation();
+    const o = ocorrencias(c.closest('.cell').dataset.d, c.closest('.cell').dataset.d).find(x=>x._id===c.dataset.o);
+    if(o) abrirEvento(o);
+  });
+}
+
+function renderSemana(){
+  const ini = inicioSemana(ref), fim = addD(ini,6);
+  document.getElementById('period').textContent =
+    `${ini.getDate()}/${ini.getMonth()+1} – ${fim.getDate()}/${fim.getMonth()+1}`;
+  const mapa = porDia(ocorrencias(ymd(ini), ymd(fim)));
+  const h = hoje();
+  let html = '<div class="week">';
+  for(let i=0;i<7;i++){
+    const d = addD(ini,i), s = ymd(d), evs = mapa[s]||[];
+    html += `<div class="day ${s===h?'today':''}">
+      <div class="day-h">
+        <b>${DIAS[d.getDay()]}</b><span>${fmtBR(s)}</span>
+        ${liberado?`<button class="add" data-add="${s}">+ evento</button>`:''}
+      </div>
+      <div class="day-b">
+        ${evs.length?evs.map(o=>cardEvento(o)).join(''):'<div class="empty">Nada marcado</div>'}
+      </div></div>`;
+  }
+  html += '</div>';
+  const v = document.getElementById('view');
+  v.innerHTML = html;
+  v.querySelectorAll('[data-add]').forEach(b=>b.onclick=e=>{e.stopPropagation();novoEvento(b.dataset.add);});
+  ligarCards(v, ymd(ini), ymd(fim));
+}
+
+function cardEvento(o){
+  const t = tipo(o.tipoId), p = pub(o.publicoId);
+  const canc = o.status==='cancelado';
+  return `<div class="ev" data-o="${o._id}" data-d="${o._data}" style="border-color:${t.cor};${canc?'opacity:.55':''}">
+    <div class="hr">${o._hi||'—'}</div>
+    <div class="bd">
+      <b style="${canc?'text-decoration:line-through':''}">${t.ico} ${esc(o.titulo)}
+        ${p.curto?`<span class="tag" style="background:${p.cor}22;color:${p.cor}">${p.curto}</span>`:''}
+        ${o._parte?`<span class="tag" style="background:#ffffff14;color:var(--dim)">${o._parte}</span>`:''}
+        ${canc?`<span class="tag" style="background:#f8717122;color:#f87171">CANCELADO</span>`:''}
+      </b>
+      <div class="sub">${o._hi?`${o._hi}${o._hf?' às '+o._hf:''}`:'dia todo'}${o.local?` · 📍 ${esc(o.local)}`:''}${o.resp?` · 👤 ${esc(o.resp)}`:''}</div>
+      ${o.obs?`<div class="obs">${esc(o.obs)}</div>`:''}
+    </div></div>`;
+}
+
+function ligarCards(root, de, ate){
+  const todas = ocorrencias(de, ate);
+  root.querySelectorAll('.ev').forEach(c=>c.onclick=()=>{
+    const o = todas.find(x=>x._id===c.dataset.o && x._data===c.dataset.d);
+    if(o) abrirEvento(o);
+  });
+}
+
+function renderAno(){
+  const y = ref.getFullYear();
+  document.getElementById('period').textContent = y;
+  const mapa = porDia(ocorrencias(`${y}-01-01`, `${y}-12-31`));
+  const h = hoje();
+  let html = '<div class="year">';
+  for(let m=0;m<12;m++){
+    const ini = inicioSemana(new Date(y,m,1));
+    const fimMes = new Date(y,m+1,0);
+    const cels = Math.ceil((Math.round((fimMes-ini)/86400000)+1)/7)*7;
+    html += `<div class="mini"><h4>${MESES[m]}</h4>
+      <div class="mh">${DIAS_C.map(d=>`<div>${d[0]}</div>`).join('')}</div><div class="mg">`;
+    for(let i=0;i<cels;i++){
+      const d = addD(ini,i), s = ymd(d);
+      const evs = mapa[s]||[];
+      const cores = [...new Set(evs.map(o=>tipo(o.tipoId).cor))].slice(0,3);
+      html += `<div class="md ${d.getMonth()!==m?'out':''} ${s===h?'today':''}" data-d="${s}">
+        <span>${d.getDate()}</span>
+        <div class="dots">${cores.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`;
+    }
+    html += '</div></div>';
+  }
+  html += '</div>';
+  const v = document.getElementById('view');
+  v.innerHTML = html;
+  v.querySelectorAll('.md').forEach(c=>c.onclick=()=>abrirDia(c.dataset.d));
+}
+
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* =========================================================
+   MODAIS
+   ========================================================= */
+const ov = document.getElementById('ov'), sheet = document.getElementById('sheet');
+function abrir(html){ sheet.innerHTML = html; ov.classList.add('on'); }
+function fechar(){ ov.classList.remove('on'); }
+ov.onclick = e => { if(e.target===ov) fechar(); };
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') fechar(); });
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._t); t._t = setTimeout(()=>t.classList.remove('on'), 2600);
+}
+
+/* ---- dia ---- */
+function abrirDia(s){
+  const evs = ocorrencias(s,s);
+  abrir(`<div class="sheet-h">
+      <h3>${DIAS[pymd(s).getDay()]}, ${fmtBR(s)}</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+    ${evs.length?`<div class="day-b" id="diaLista">${evs.map(o=>cardEvento(o)).join('')}</div>`
+                :'<div class="empty">Nenhum evento neste dia</div>'}
+    ${liberado?`<div class="btns"><button class="btn pri" id="addAqui">＋ Novo evento neste dia</button></div>`:''}`);
+  if(liberado) document.getElementById('addAqui').onclick=()=>novoEvento(s);
+  const lista = document.getElementById('diaLista');
+  if(lista) ligarCards(lista, s, s);
+}
+
+/* ---- ver evento ---- */
+function abrirEvento(o){
+  const t = tipo(o.tipoId), p = pub(o.publicoId);
+  abrir(`<div class="sheet-h">
+      <h3>${t.ico} ${esc(o.titulo)}</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+    <div class="box" style="border-left:4px solid ${t.cor}">
+      <div style="font-size:13px;color:var(--dim);line-height:1.9">
+        <div>📅 ${DIAS[pymd(o._data).getDay()]}, ${fmtBR(o._data)}${o._parte?` · ${o._parte}`:''}</div>
+        <div>🕗 ${o._total>1
+            ? `${fmtBR(o._iniData)} ${o._iniHora||''} → ${fmtBR(o._fimData)} ${o._fimHora||''}`
+            : (o._hi?`${o._hi}${o._hf?' às '+o._hf:''}`:'dia todo')}</div>
+        ${o.local?`<div>📍 ${esc(o.local)}</div>`:''}
+        ${o.resp?`<div>👤 ${esc(o.resp)}</div>`:''}
+        <div>🏷️ ${t.nome}${p.curto?` · ${p.nome}`:''}</div>
+        ${o.status==='previsto'?'<div style="color:var(--warn)">⚠️ A confirmar</div>':''}
+        ${o.status==='cancelado'?'<div style="color:var(--bad)">🚫 Cancelado</div>':''}
+        ${o._rec?'<div style="color:var(--faint)">🔁 Evento que se repete toda semana</div>':''}
+      </div>
+    </div>
+    ${o.obs?`<div class="box"><h5>Observações</h5><div style="font-size:13.5px;white-space:pre-wrap">${esc(o.obs)}</div></div>`:''}
+    <div class="btns">
+      <button class="btn" id="icsUm">📲 Adicionar ao meu calendário</button>
+      ${liberado?`<button class="btn pri" id="edit">✏️ Editar</button>`:''}
+    </div>`);
+  document.getElementById('icsUm').onclick = ()=>baixarIcs([o], `${o.titulo}`);
+  if(liberado) document.getElementById('edit').onclick = ()=>formEvento(o);
+}
+
+/* ---- criar / editar ---- */
+function novoEvento(s){
+  formEvento({_novo:true, _data:s||hoje(), titulo:'', tipoId:'especial', publicoId:'todos',
+              _hi:'19:30', _hf:'21:30', local:'', resp:'', obs:'', status:'ok', fim:''});
+}
+
+function formEvento(o){
+  const novo = !!o._novo;
+  abrir(`<div class="sheet-h">
+      <h3>${novo?'Novo evento':'Editar evento'}</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+
+    <label>Título</label>
+    <input type="text" id="f_tit" value="${esc(o.titulo)}" placeholder="Ex.: Acampamento de férias">
+
+    <label>Tipo de evento</label>
+    <div class="pick" id="f_tipo">${TIPOS.map(t=>`
+      <button data-v="${t.id}" class="${o.tipoId===t.id?'on':''}"
+        style="${o.tipoId===t.id?`border-color:${t.cor};background:${t.cor}1f;color:${t.cor}`:''}">
+        <span class="dot" style="width:9px;height:9px;border-radius:50%;background:${t.cor}"></span>${t.ico} ${t.nome}</button>`).join('')}</div>
+
+    <label>Para quem é</label>
+    <div class="pick" id="f_pub">${PUBLICOS.map(p=>`
+      <button data-v="${p.id}" class="${o.publicoId===p.id?'on':''}"
+        style="${o.publicoId===p.id?`border-color:var(--brand);background:rgba(124,92,255,.16)`:''}">${p.nome}</button>`).join('')}</div>
+
+    <div class="row">
+      <div><label>Data${o._rec?'':' de início'}</label><input type="date" id="f_data" value="${o._data}" ${o._rec?'disabled':''}></div>
+      ${o._rec?'':`<div><label>Termina em (opcional)</label><input type="date" id="f_fim" value="${o.fim||''}"></div>`}
+    </div>
+    <div class="row">
+      <div><label>Início</label><input type="time" id="f_hi" value="${o._hi||''}"></div>
+      <div><label>Fim</label><input type="time" id="f_hf" value="${o._hf||''}"></div>
+    </div>
+
+    <label>Local</label>
+    <input type="text" id="f_local" value="${esc(o.local)}" placeholder="Ex.: Igreja / Chácara do irmão João">
+
+    <label>Responsável</label>
+    <input type="text" id="f_resp" value="${esc(o.resp)}" placeholder="Ex.: Pedro">
+
+    <label>Observações</label>
+    <textarea id="f_obs" placeholder="Ex.: levar R$ 20 da pizza, chegar 19h30 para montar o som...">${esc(o.obs)}</textarea>
+
+    <label>Situação</label>
+    <select id="f_status">
+      <option value="ok"       ${o.status==='ok'?'selected':''}>Confirmado</option>
+      <option value="previsto" ${o.status==='previsto'?'selected':''}>A confirmar</option>
+      <option value="cancelado"${o.status==='cancelado'?'selected':''}>Cancelado</option>
+    </select>
+
+    ${o._rec?`<div class="warn-box">🔁 Este é o encontro que se repete toda semana.
+      O que você mudar aqui vale <b>só para o dia ${fmtBR(o._data)}</b>.
+      Para mudar todas as semanas, use ⚙️ → Encontro fixo.</div>`:''}
+
+    <div class="btns">
+      ${novo?'':'<button class="btn dan" id="f_del">🗑️</button>'}
+      <button class="btn pri" id="f_ok">Salvar</button>
+    </div>`);
+
+  let tSel = o.tipoId, pSel = o.publicoId;
+  sheet.querySelectorAll('#f_tipo button').forEach(b=>b.onclick=()=>{
+    tSel=b.dataset.v;
+    sheet.querySelectorAll('#f_tipo button').forEach(x=>{
+      const t=tipo(x.dataset.v), on=x.dataset.v===tSel;
+      x.classList.toggle('on',on);
+      x.style.cssText = on?`border-color:${t.cor};background:${t.cor}1f;color:${t.cor}`:'';
+    });
+  });
+  sheet.querySelectorAll('#f_pub button').forEach(b=>b.onclick=()=>{
+    pSel=b.dataset.v;
+    sheet.querySelectorAll('#f_pub button').forEach(x=>{
+      const on=x.dataset.v===pSel;
+      x.classList.toggle('on',on);
+      x.style.cssText = on?'border-color:var(--brand);background:rgba(124,92,255,.16)':'';
+    });
+  });
+
+  document.getElementById('f_ok').onclick = async ()=>{
+    const dados = {
+      titulo: document.getElementById('f_tit').value.trim() || 'Sem título',
+      tipoId: tSel, publicoId: pSel,
+      hi: document.getElementById('f_hi').value,
+      hf: document.getElementById('f_hf').value,
+      local: document.getElementById('f_local').value.trim(),
+      resp: document.getElementById('f_resp').value.trim(),
+      obs: document.getElementById('f_obs').value.trim(),
+      status: document.getElementById('f_status').value
+    };
+    if(o._rec){
+      S.ovr[o._id] = Object.assign({}, S.ovr[o._id], dados);
+    }else if(novo){
+      const data = document.getElementById('f_data').value || hoje();
+      const fim = document.getElementById('f_fim').value;
+      S.eventos.push(Object.assign({id:'e'+Date.now().toString(36), data, fim: fim && fim>data ? fim : ''}, dados));
+    }else{
+      const ev = S.eventos.find(e=>e.id===o._id);
+      if(ev){
+        const data = document.getElementById('f_data').value || ev.data;
+        const fim = document.getElementById('f_fim').value;
+        Object.assign(ev, dados, {data, fim: fim && fim>data ? fim : ''});
+      }
+    }
+    fechar(); await salvar(); toast('Evento salvo');
+  };
+
+  const del = document.getElementById('f_del');
+  if(del) del.onclick = async ()=>{
+    if(!confirm(o._rec
+      ? `Cancelar o encontro do dia ${fmtBR(o._data)}? As outras semanas continuam normais.`
+      : 'Excluir este evento?')) return;
+    if(o._rec) S.ovr[o._id] = {removido:true};
+    else S.eventos = S.eventos.filter(e=>e.id!==o._id);
+    fechar(); await salvar(); toast('Removido');
+  };
+}
+
+/* =========================================================
+   SALVAR ARQUIVO — funciona no site publicado e dentro do
+   visualizador da Claude (que exige API própria)
+   ========================================================= */
+async function salvarArquivo(nome, conteudo, mime){
+  try{
+    if(typeof claude !== 'undefined' && typeof claude.use === 'function'){
+      const dl = await claude.use('downloads');
+      if(dl){ await dl.save({filename:nome, data:conteudo}); return 'ok'; }
+    }
+  }catch(e){
+    if(e && e.code === 'declined') return 'cancelado';
+    if(e && (e.code === 'rejected_extension' || e.code === 'extension_not_enabled')) return 'bloqueado';
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo],{type:mime||'text/plain'}));
+  a.download = nome; a.click(); URL.revokeObjectURL(a.href);
+  return 'ok';
+}
+
+/* =========================================================
+   EXPORTAR .ICS
+   ========================================================= */
+function baixarIcs(list, nome){
+  const dt = (d,h)=> d.replace(/-/g,'') + 'T' + (h||'00:00').replace(':','') + '00';
+  const mais2h = h => {const[a,b]=(h||'20:00').split(':').map(Number);
+    return `${String(Math.min(a+2,23)).padStart(2,'0')}:${String(b).padStart(2,'0')}`;};
+  const linhas = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RDK//Calendario//PT','CALSCALE:GREGORIAN'];
+  list.forEach((o,i)=>{
+    if(o.status==='cancelado') return;
+    if(o._total > 1 && o._dia !== 1) return;   // evento de vários dias entra uma vez só
+    const t = tipo(o.tipoId), p = pub(o.publicoId);
+    const hIni = (o._total>1 ? o._iniHora : o._hi) || '20:00';
+    let hFim = (o._total>1 ? o._fimHora : o._hf) || mais2h(hIni);
+    let dFim = o._total>1 ? o._fimData : o._data;
+    if(dFim === o._data && hFim <= hIni) dFim = ymd(addD(pymd(o._data),1)); // vira a madrugada
+    linhas.push('BEGIN:VEVENT',
+      `UID:${o._id}-${i}@rdk`,
+      `DTSTAMP:${dt(hoje(),'12:00')}`,
+      `DTSTART:${dt(o._data, hIni)}`,
+      `DTEND:${dt(dFim, hFim)}`,
+      `SUMMARY:${ics(t.ico+' '+o.titulo + (p.curto?` (${p.nome})`:''))}`,
+      o.local?`LOCATION:${ics(o.local)}`:'',
+      `DESCRIPTION:${ics([o.obs, o.resp?`Responsável: ${o.resp}`:''].filter(Boolean).join('\\n'))}`,
+      'END:VEVENT');
+  });
+  linhas.push('END:VCALENDAR');
+  const txt = linhas.filter(Boolean).join('\r\n');
+  const arq = (nome||'calendario-rdk').replace(/[^\w\-À-ÿ ]/g,'').trim()+'.ics';
+  salvarArquivo(arq, txt, 'text/calendar').then(r=>{
+    if(r==='ok') toast('Arquivo baixado — abra para adicionar ao seu calendário');
+    else if(r==='bloqueado') toast('Baixe o .ics pelo link oficial do calendário');
+  });
+}
+const ics = s => String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+
+/* =========================================================
+   CONFIGURAÇÕES
+   ========================================================= */
+function abrirCfg(){
+  const r = S.recorrencias[0];
+  abrir(`<div class="sheet-h"><h3>⚙️ Configurações</h3><button class="x" onclick="fechar()">✕</button></div>
+
+    ${liberado?`
+    <div class="box">
+      <h5>🔁 Encontro fixo da semana</h5>
+      <div class="row">
+        <div><label>Dia</label><select id="c_dia">${DIAS.map((d,i)=>`<option value="${i}" ${r.diaSemana===i?'selected':''}>${d}</option>`).join('')}</select></div>
+        <div><label>Início</label><input type="time" id="c_hi" value="${r.hi}"></div>
+        <div><label>Fim</label><input type="time" id="c_hf" value="${r.hf}"></div>
+      </div>
+      <label>Título</label><input type="text" id="c_tit" value="${esc(r.titulo)}">
+      <label>Local</label><input type="text" id="c_local" value="${esc(r.local)}">
+      <label style="display:flex;align-items:center;gap:8px;text-transform:none;font-size:13px;margin-top:12px">
+        <input type="checkbox" id="c_ativo" ${r.ativo?'checked':''} style="width:auto"> Encontro semanal ativo
+      </label>
+      <div class="hint">Para pular uma semana específica (férias, feriado), abra aquele dia no calendário e use 🗑️ — só aquela data é cancelada.</div>
+      <div class="btns"><button class="btn pri" id="c_save">Salvar encontro fixo</button></div>
+    </div>
+
+    <div class="box">
+      <h5>🎨 Identidade do grupo</h5>
+      <label>Nome exibido</label><input type="text" id="c_nome" value="${esc(S.cfg.nome)}">
+      <label>Logo (imagem quadrada)</label><input type="file" id="c_logo" accept="image/*" style="font-size:12.5px">
+      <div class="hint">A imagem fica salva dentro do calendário. Use até ~300 KB.</div>
+      <div class="btns"><button class="btn" id="c_logoDel">Remover logo</button></div>
+    </div>
+
+    ${temNuvem()?`
+    <div class="box">
+      <h5>👥 Contas de líder</h5>
+      <div style="font-size:13px;color:var(--dim);line-height:1.7">
+        Você está como <b style="color:var(--text)">${esc(sessao&&sessao.email||'—')}</b>.<br>
+        Quem não tem conta vê o calendário e não consegue editar — a regra vale no servidor.
+      </div>
+      <div class="hint">Para dar acesso a outro líder: peça para ele abrir o calendário, tocar em 🔒 e usar <b>Criar conta</b>.
+        Quando todos os líderes estiverem cadastrados, feche o cadastro no painel do Supabase
+        (Authentication → Sign In / Providers → desligar <i>Allow new users to sign up</i>).</div>
+      <div class="btns"><button class="btn" id="c_sair">Sair desta conta</button></div>
+    </div>`:`
+    <div class="box">
+      <h5>🔑 PIN de líder</h5>
+      <input type="password" id="c_pin" placeholder="Novo PIN (mín. 4 caracteres)">
+      <div class="hint">Usado só enquanto o calendário roda neste aparelho. Depois de conectar o Supabase, o acesso passa a ser por conta e senha de verdade.</div>
+      <div class="btns"><button class="btn" id="c_pinSave">Definir PIN</button></div>
+    </div>`}
+
+    <div class="box">
+      <h5>☁️ Sincronizar entre todos (Supabase)</h5>
+      <label>URL do projeto</label><input type="text" id="c_url" value="${esc(conn.url)}" placeholder="https://xxxxx.supabase.co">
+      <label>Chave anon (public)</label><input type="text" id="c_key" value="${esc(conn.key)}" placeholder="eyJhbGciOi...">
+      <div class="hint">Sem isso, o calendário salva só neste aparelho. Com isso, todo mundo vê o mesmo calendário. Passo a passo no README do projeto.</div>
+      <div class="btns"><button class="btn pri" id="c_conn">Conectar</button></div>
+    </div>`:''}
+
+    <div class="box">
+      <h5>📤 Exportar</h5>
+      <div class="btns" style="flex-wrap:wrap">
+        <button class="btn" id="c_ics">📅 Ano todo (.ics)</button>
+        <button class="btn" id="c_print">🖨️ Imprimir</button>
+      </div>
+      ${liberado?`<div class="btns"><button class="btn" id="c_bkp">💾 Backup (.json)</button>
+        <button class="btn" id="c_rest">📥 Restaurar</button></div>`:''}
+    </div>
+
+    <div class="hint" style="text-align:center;margin-top:14px">
+      Evite cadastrar telefone, endereço de casa ou nome completo de adolescente — o link é público.
+    </div>`);
+
+  document.getElementById('c_ics').onclick = ()=>{
+    const y = ref.getFullYear();
+    baixarIcs(ocorrencias(`${y}-01-01`,`${y}-12-31`), `calendario-rdk-${y}`);
+  };
+  document.getElementById('c_print').onclick = ()=>{ fechar(); setTimeout(()=>print(),150); };
+
+  if(!liberado) return;
+
+  document.getElementById('c_save').onclick = async ()=>{
+    Object.assign(S.recorrencias[0], {
+      diaSemana:+document.getElementById('c_dia').value,
+      hi:document.getElementById('c_hi').value,
+      hf:document.getElementById('c_hf').value,
+      titulo:document.getElementById('c_tit').value.trim()||'Encontro RDK',
+      local:document.getElementById('c_local').value.trim(),
+      ativo:document.getElementById('c_ativo').checked
+    });
+    fechar(); await salvar(); toast('Encontro fixo atualizado');
+  };
+
+  document.getElementById('c_logo').onchange = e=>{
+    const f = e.target.files[0]; if(!f) return;
+    if(f.size > 400000) return toast('Imagem muito grande (máx. 400 KB)');
+    const fr = new FileReader();
+    fr.onload = async ()=>{ S.cfg.logo = fr.result; S.cfg.nome = document.getElementById('c_nome').value.trim()||S.cfg.nome;
+      aplicarCfg(); await salvar(); toast('Logo atualizada'); };
+    fr.readAsDataURL(f);
+  };
+  document.getElementById('c_logoDel').onclick = async ()=>{ S.cfg.logo=''; aplicarCfg(); await salvar(); };
+  document.getElementById('c_nome').onchange = async e=>{ S.cfg.nome = e.target.value.trim()||'Calendário RDK'; aplicarCfg(); await salvar(); };
+
+  const pinSave = document.getElementById('c_pinSave');
+  if(pinSave) pinSave.onclick = async ()=>{
+    const v = document.getElementById('c_pin').value;
+    if(v.length<4) return toast('Use ao menos 4 caracteres');
+    S.cfg.pin = await hash(v);
+    await salvar(); toast('PIN definido');
+  };
+
+  const btnSair = document.getElementById('c_sair');
+  if(btnSair) btnSair.onclick = ()=>{ fechar(); sair(); };
+
+  document.getElementById('c_conn').onclick = async ()=>{
+    conn.url = document.getElementById('c_url').value.trim().replace(/\/+$/,'');
+    conn.key = document.getElementById('c_key').value.trim();
+    guardaEscrever(CFG_LS, JSON.stringify(conn));
+    if(!temNuvem()){ ligarSync(); guardarSessao(null); return toast('Sincronização desligada'); }
+    try{
+      const linha = await nuvemGet();
+      if(linha && linha.dados && (linha.ts||0) > (S.ts||0)){
+        S = Object.assign(VAZIO(), linha.dados); salvarLocal(); aplicarCfg();
+      }
+      ligarSync(); fechar(); render();
+      if(!sessao){
+        toast('Conectado! Agora crie sua conta de líder');
+        return abrirLogin('criar');
+      }
+      if(!linha) await nuvemPut();
+      toast('Conectado! Agora todos veem o mesmo calendário');
+    }catch(e){ toast('Não conectou — confira URL e chave'); badge('err','erro'); }
+  };
+
+  document.getElementById('c_bkp').onclick = async ()=>{
+    const r = await salvarArquivo(`backup-rdk-${hoje()}.json`, JSON.stringify(S,null,2), 'application/json');
+    if(r==='ok') toast('Backup salvo');
+  };
+  document.getElementById('c_rest').onclick = ()=>{
+    const i = document.createElement('input'); i.type='file'; i.accept='.json';
+    i.onchange = e=>{
+      const f=e.target.files[0]; if(!f) return;
+      const fr=new FileReader();
+      fr.onload=async()=>{
+        try{
+          const j=JSON.parse(fr.result);
+          if(!j.eventos) throw 0;
+          if(!confirm('Isso substitui o calendário atual. Continuar?')) return;
+          S = Object.assign(VAZIO(), j); aplicarCfg(); fechar(); await salvar(); toast('Backup restaurado');
+        }catch(err){ toast('Arquivo inválido'); }
+      };
+      fr.readAsText(f);
+    };
+    i.click();
+  };
+}
+
+function aplicarCfg(){
+  document.getElementById('grpNome').textContent = S.cfg.nome || 'Calendário RDK';
+  document.title = S.cfg.nome || 'Calendário RDK';
+  const lb = document.getElementById('logoBox');
+  lb.innerHTML = S.cfg.logo ? `<img src="${S.cfg.logo}" alt="">` : 'RDK';
+  if(S.cfg.cor) document.documentElement.style.setProperty('--brand', S.cfg.cor);
+}
+
+/* =========================================================
+   TRAVA / COMPARTILHAR
+   ========================================================= */
+/* porta de entrada: com nuvem configurada usa contas de verdade;
+   sem nuvem, cai no PIN local */
+function abrirAcesso(){
+  if(liberado){
+    if(sessao) return sair();
+    liberado = false; atualizarTrava(); render(); return toast('Modo leitura');
+  }
+  return temNuvem() ? abrirLogin() : abrirPin();
+}
+
+function abrirLogin(modo){
+  const criando = modo === 'criar';
+  abrir(`<div class="sheet-h">
+      <h3>${criando ? '🙋 Criar conta de líder' : '🔐 Entrar'}</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+    <div class="hint" style="margin:0 0 4px">
+      ${criando ? 'A conta dá permissão para editar o calendário. Crie apenas para líderes.'
+                : 'Quem não tem conta continua vendo o calendário normalmente — só não edita.'}
+    </div>
+    <label>E-mail</label>
+    <input type="text" id="a_mail" autocomplete="username" inputmode="email" placeholder="voce@email.com">
+    <label>Senha</label>
+    <input type="password" id="a_pass" autocomplete="${criando?'new-password':'current-password'}" placeholder="••••••••">
+    ${criando?'<div class="hint">Mínimo de 6 caracteres.</div>':''}
+    <div class="btns"><button class="btn pri" id="a_ok">${criando?'Criar conta':'Entrar'}</button></div>
+    <div class="btns" style="margin-top:9px">
+      <button class="btn" id="a_alt">${criando?'Já tenho conta':'Criar conta'}</button>
+      ${criando?'':'<button class="btn" id="a_esq">Esqueci a senha</button>'}
+    </div>`);
+
+  const mail = document.getElementById('a_mail');
+  const pass = document.getElementById('a_pass');
+  const ok = document.getElementById('a_ok');
+
+  const go = async ()=>{
+    const e = mail.value.trim(), s = pass.value;
+    if(!e || !s) return toast('Preencha e-mail e senha');
+    ok.disabled = true; ok.textContent = 'Aguarde...';
+    try{
+      if(criando){
+        const entrou = await criarConta(e, s);
+        if(!entrou){
+          fechar();
+          return toast('Conta criada — confirme o link enviado no seu e-mail');
+        }
+      }else{
+        await entrar(e, s);
+      }
+      liberado = true;
+      fechar(); atualizarTrava(); await puxar(true); render();
+      toast('Bem-vindo, líder!');
+    }catch(err){
+      ok.disabled = false; ok.textContent = criando ? 'Criar conta' : 'Entrar';
+      toast(msgErroAuth(err));
+    }
+  };
+
+  ok.onclick = go;
+  pass.onkeydown = e => { if(e.key==='Enter') go(); };
+  document.getElementById('a_alt').onclick = ()=>abrirLogin(criando ? 'entrar' : 'criar');
+  const esq = document.getElementById('a_esq');
+  if(esq) esq.onclick = async ()=>{
+    const e = mail.value.trim();
+    if(!e) return toast('Escreva seu e-mail primeiro');
+    try{ await recuperarSenha(e); toast('Enviamos um link de redefinição para seu e-mail'); }
+    catch(err){ toast(msgErroAuth(err)); }
+  };
+  setTimeout(()=>mail.focus(), 120);
+}
+
+function abrirPin(){
+  const semPin = !S.cfg.pin;
+  abrir(`<div class="sheet-h"><h3>🔑 Modo líder</h3><button class="x" onclick="fechar()">✕</button></div>
+    ${semPin?`<div class="warn-box">Ainda não existe PIN. Crie um agora — só quem tiver o PIN poderá editar o calendário.</div>`:''}
+    <label>${semPin?'Criar PIN':'PIN'}</label>
+    <input type="password" id="p_in" placeholder="••••" autocomplete="off">
+    <div class="btns"><button class="btn pri" id="p_ok">${semPin?'Criar e entrar':'Entrar'}</button></div>`);
+  const go = async ()=>{
+    const v = document.getElementById('p_in').value;
+    if(semPin){
+      if(v.length<4) return toast('Use ao menos 4 caracteres');
+      S.cfg.pin = await hash(v); liberado = true;
+      fechar(); atualizarTrava(); await salvar(); return toast('PIN criado — você é líder aqui');
+    }
+    if(await hash(v) === S.cfg.pin){ liberado=true; fechar(); atualizarTrava(); render(); toast('Modo líder liberado'); }
+    else toast('PIN incorreto');
+  };
+  document.getElementById('p_ok').onclick = go;
+  const inp = document.getElementById('p_in');
+  inp.onkeydown = e=>{ if(e.key==='Enter') go(); };
+  setTimeout(()=>inp.focus(),120);
+}
+
+async function compartilhar(){
+  const url = location.href.split('#')[0];
+  const txt = `📅 Calendário do RDK — todos os encontros, acampamentos e eventos:\n${url}`;
+  if(navigator.share){ try{ await navigator.share({title:'Calendário RDK', text:txt, url}); return; }catch(e){} }
+  try{ await navigator.clipboard.writeText(url); toast('Link copiado!'); }
+  catch(e){ prompt('Copie o link:', url); }
+}
+
+/* =========================================================
+   EVENTOS DA UI
+   ========================================================= */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ vista=b.dataset.v; render(); });
+document.getElementById('prev').onclick = ()=>{ passo(-1); };
+document.getElementById('next').onclick = ()=>{ passo(1); };
+document.getElementById('hoje').onclick = ()=>{ ref=new Date(); render(); };
+function passo(n){
+  if(vista==='mes') ref = new Date(ref.getFullYear(), ref.getMonth()+n, 1);
+  else if(vista==='semana') ref = addD(ref, 7*n);
+  else ref = new Date(ref.getFullYear()+n, ref.getMonth(), 1);
+  render();
+}
+document.getElementById('busca').oninput = e=>{ busca = e.target.value.trim().toLowerCase(); render(); };
+document.getElementById('btnLock').onclick = abrirAcesso;
+document.getElementById('btnCfg').onclick = abrirCfg;
+document.getElementById('btnShare').onclick = compartilhar;
+document.getElementById('fab').onclick = ()=>novoEvento(hoje());
+
+/* =========================================================
+   INÍCIO
+   ========================================================= */
+carregarLocal();
+aplicarCfg();
+atualizarTrava();
+ligarSync();
+render();
+restaurarSessao().then(()=>render());
+</script>
+</body>
+</html>
