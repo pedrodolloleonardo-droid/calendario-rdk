@@ -68,6 +68,23 @@ button{cursor:pointer;border:none;background:none}
   text-transform:uppercase;color:var(--prata)}
 .subtopo p{font-family:var(--mono);font-size:10px;color:var(--faint);letter-spacing:.04em;
   text-transform:uppercase}
+
+/* aviso de calendario ainda nao sincronizado */
+.aviso{display:none;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:12px;padding:12px 14px;
+  border-radius:var(--r);background:rgba(242,193,78,.09);border:1px solid rgba(242,193,78,.42)}
+.aviso b{font-family:var(--display);font-weight:900;font-size:12px;text-transform:uppercase;
+  letter-spacing:.04em;color:var(--alerta)}
+.aviso span{font-size:12.5px;color:#e0cd9a;line-height:1.45;flex:1;min-width:190px}
+.aviso button{margin-left:auto;padding:9px 14px;border-radius:3px;background:var(--alerta);color:#191400;
+  font-family:var(--mono);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
+.aviso button:hover{background:#ffd77a}
+.copiavel{width:100%;background:#0c0c0e;border:1px solid var(--linha);border-radius:3px;padding:10px;
+  font-family:var(--mono);font-size:10.5px;line-height:1.5;color:var(--dim);height:150px;resize:vertical}
+.passo{display:flex;gap:10px;margin-top:12px}
+.passo .n{flex:none;width:20px;height:20px;border-radius:2px;background:var(--prata);color:#111;
+  font-family:var(--mono);font-size:10.5px;font-weight:700;display:grid;place-items:center;margin-top:1px}
+.passo .t{font-size:13px;line-height:1.55;color:var(--texto)}
+.passo .t b{color:var(--branco)}
 .ico{width:36px;height:36px;border-radius:4px;display:grid;place-items:center;
   background:rgba(12,12,14,.42);border:1px solid rgba(255,255,255,.28);
   backdrop-filter:blur(4px);transition:.15s}
@@ -294,6 +311,8 @@ textarea{resize:vertical;min-height:72px;line-height:1.5}
     <p><span id="syncBadge" class="sync"><i></i><span>local</span></span> · <span id="lockTxt">somente leitura</span></p>
   </div>
 
+  <div class="aviso" id="aviso"></div>
+
   <div class="next" id="nextBox" style="display:none"></div>
 
   <div class="bar">
@@ -404,6 +423,29 @@ const guardaEscrever = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
 const NUVEM_PADRAO = { url:'', key:'' };
 
 let conn = JSON.parse(guardaLer(CFG_LS) || 'null') || Object.assign({}, NUVEM_PADRAO);
+
+/* A configuracao pode viajar no proprio link (#s=...), para que um lider
+   conecte uma vez e todos os outros entrem ja conectados. */
+function cfgDoLink(){
+  const m = location.hash.match(/[#&]s=([^&]+)/);
+  if(!m) return null;
+  try{
+    const j = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+    if(j && j.url && j.key) return {url:j.url, key:j.key};
+  }catch(e){}
+  return null;
+}
+function linkDeConfig(){
+  const s = btoa(unescape(encodeURIComponent(JSON.stringify({url:conn.url, key:conn.key}))));
+  return location.href.split('#')[0] + '#s=' + encodeURIComponent(s);
+}
+(function adotarCfgDoLink(){
+  const c = cfgDoLink();
+  if(c && (c.url !== conn.url || c.key !== conn.key)){
+    conn = c; guardaEscrever(CFG_LS, JSON.stringify(conn));
+  }
+  if(location.hash.includes('s=')) history.replaceState(null,'',location.pathname+location.search);
+})();
 let syncTimer = null;
 
 const temNuvem = () => !!(conn.url && conn.key);
@@ -673,7 +715,18 @@ const porDia = list => list.reduce((m,o)=>((m[o._data]=m[o._data]||[]).push(o),m
 /* =========================================================
    RENDER
    ========================================================= */
+function atualizarAviso(){
+  const el = document.getElementById('aviso');
+  if(temNuvem()){ el.style.display = 'none'; return; }
+  el.style.display = 'flex';
+  el.innerHTML = `<b>Sem sincronização</b>
+    <span>O que você editar fica só neste aparelho — os outros líderes não veem.</span>
+    <button id="avisoBtn">Ligar agora</button>`;
+  document.getElementById('avisoBtn').onclick = abrirSetup;
+}
+
 function render(){
+  atualizarAviso();
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.v===vista));
   renderLegenda();
   renderProximo();
@@ -1065,6 +1118,122 @@ function baixarIcs(list, nome){
 const ics = s => String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
 
 /* =========================================================
+   SINCRONIZAÇÃO — assistente
+   ========================================================= */
+const SQL_SUPABASE = `create table if not exists rdk_calendario (
+  id text primary key,
+  dados jsonb not null,
+  ts bigint not null default 0,
+  atualizado_em timestamptz default now()
+);
+
+alter table rdk_calendario enable row level security;
+
+create policy "leitura publica" on rdk_calendario
+  for select to anon, authenticated using (true);
+
+create policy "insercao de lideres" on rdk_calendario
+  for insert to authenticated with check (true);
+
+create policy "edicao de lideres" on rdk_calendario
+  for update to authenticated using (true) with check (true);`;
+
+async function conectarNuvem(url, key){
+  conn.url = String(url||'').trim().replace(/\/+$/,'');
+  conn.key = String(key||'').trim();
+  guardaEscrever(CFG_LS, JSON.stringify(conn));
+  const linha = await nuvemGet();
+  if(linha && linha.dados && (linha.ts||0) > (S.ts||0)){
+    S = Object.assign(VAZIO(), linha.dados); salvarLocal(); aplicarCfg();
+  }
+  ligarSync(); render();
+  return linha;
+}
+
+/* Assistente de sincronizacao: qualquer lider consegue ligar pelo celular. */
+function abrirSetup(){
+  abrir(`<div class="sheet-h"><h3>Ligar a sincronização</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+    <div class="hint" style="margin:0 0 6px">
+      Uma vez só, por um líder. Depois disso todos passam a ver o mesmo calendário, ao vivo. É gratuito.
+    </div>
+
+    <div class="passo"><div class="n">1</div><div class="t">
+      Abra <b>supabase.com</b> → <b>Start your project</b> (entre com o GitHub) →
+      <b>New project</b>. Nome: <b>rdk</b>. Região: <b>South America (São Paulo)</b>. Espere uns 2 minutos.
+    </div></div>
+
+    <div class="passo"><div class="n">2</div><div class="t">
+      No menu da esquerda: <b>SQL Editor</b> → <b>New query</b>. Cole o texto abaixo e clique em <b>Run</b>.
+    </div></div>
+    <textarea class="copiavel" id="sq_sql" readonly>${esc(SQL_SUPABASE)}</textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn" id="sq_copy">Copiar o SQL</button></div>
+
+    <div class="passo"><div class="n">3</div><div class="t">
+      Vá em <b>Project Settings</b> (engrenagem) → <b>API</b> e copie os dois valores abaixo.
+      Use a chave <b>anon public</b> — nunca a <i>service_role</i>.
+    </div></div>
+
+    <label>Project URL</label>
+    <input type="text" id="sq_url" value="${esc(conn.url)}" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off">
+    <label>Chave anon public</label>
+    <input type="text" id="sq_key" value="${esc(conn.key)}" placeholder="eyJhbGciOi..." autocomplete="off">
+
+    <div class="btns"><button class="btn pri" id="sq_ok">Conectar</button></div>`);
+
+  document.getElementById('sq_copy').onclick = async ()=>{
+    const t = document.getElementById('sq_sql');
+    try{ await navigator.clipboard.writeText(SQL_SUPABASE); toast('SQL copiado'); }
+    catch(e){ t.focus(); t.select(); toast('Selecionado — use copiar'); }
+  };
+
+  const ok = document.getElementById('sq_ok');
+  ok.onclick = async ()=>{
+    const u = document.getElementById('sq_url').value, k = document.getElementById('sq_key').value;
+    if(!u || !k) return toast('Preencha os dois campos');
+    ok.disabled = true; ok.textContent = 'Conectando...';
+    try{
+      await conectarNuvem(u, k);
+      mostrarLinkConfig(true);
+    }catch(e){
+      ok.disabled = false; ok.textContent = 'Conectar';
+      toast('Não conectou — confira a URL, a chave e se o SQL rodou');
+      badge('err','erro');
+    }
+  };
+}
+
+/* Depois de conectar: o link que ja carrega a configuracao para os outros. */
+function mostrarLinkConfig(primeiraVez){
+  const link = linkDeConfig();
+  abrir(`<div class="sheet-h"><h3>${primeiraVez?'Conectado!':'Link para os líderes'}</h3>
+      <button class="x" onclick="fechar()">✕</button></div>
+    ${primeiraVez?`<div class="hint" style="margin:0 0 6px">Este aparelho já está sincronizado. Faltam duas coisas.</div>`:''}
+
+    <div class="passo"><div class="n">1</div><div class="t">
+      Mande <b>este link</b> para os outros líderes. Quem abrir por ele já entra sincronizado,
+      sem configurar nada.
+    </div></div>
+    <textarea class="copiavel" id="lk_txt" readonly style="height:92px">${esc(link)}</textarea>
+    <div class="btns" style="margin-top:8px"><button class="btn pri" id="lk_copy">Copiar o link</button></div>
+
+    <div class="passo"><div class="n">2</div><div class="t">
+      Cada líder toca no <b>cadeado</b> e usa <b>Criar conta</b> para poder editar.
+      Quem não tem conta continua vendo o calendário normalmente.
+    </div></div>
+
+    <div class="warn-box">Quando todos os líderes tiverem conta, feche o cadastro no Supabase:
+      <b>Authentication → Sign In / Providers → Email</b> e desligue <i>Allow new users to sign up</i>.
+      Sem isso, qualquer pessoa com o link pode criar conta e editar.</div>`);
+
+  document.getElementById('lk_copy').onclick = async ()=>{
+    try{ await navigator.clipboard.writeText(link); toast('Link copiado'); }
+    catch(e){ const t=document.getElementById('lk_txt'); t.focus(); t.select(); toast('Selecionado — use copiar'); }
+  };
+}
+
+
+/* =========================================================
    CONFIGURAÇÕES
    ========================================================= */
 function abrirCfg(){
@@ -1119,8 +1288,12 @@ function abrirCfg(){
       <h5>☁️ Sincronizar entre todos (Supabase)</h5>
       <label>URL do projeto</label><input type="text" id="c_url" value="${esc(conn.url)}" placeholder="https://xxxxx.supabase.co">
       <label>Chave anon (public)</label><input type="text" id="c_key" value="${esc(conn.key)}" placeholder="eyJhbGciOi...">
-      <div class="hint">Sem isso, o calendário salva só neste aparelho. Com isso, todo mundo vê o mesmo calendário. Passo a passo no README do projeto.</div>
+      <div class="hint">Sem isso, o calendário salva só neste aparelho. Com isso, todo mundo vê o mesmo calendário.</div>
       <div class="btns"><button class="btn pri" id="c_conn">Conectar</button></div>
+      <div class="btns" style="margin-top:8px">
+        <button class="btn" id="c_wiz">Passo a passo</button>
+        ${temNuvem()?'<button class="btn" id="c_link">Link para os líderes</button>':''}
+      </div>
     </div>`:''}
 
     <div class="box">
@@ -1179,23 +1352,22 @@ function abrirCfg(){
   const btnSair = document.getElementById('c_sair');
   if(btnSair) btnSair.onclick = ()=>{ fechar(); sair(); };
 
+  document.getElementById('c_wiz').onclick = abrirSetup;
+  const cLink = document.getElementById('c_link');
+  if(cLink) cLink.onclick = ()=>mostrarLinkConfig(false);
+
   document.getElementById('c_conn').onclick = async ()=>{
-    conn.url = document.getElementById('c_url').value.trim().replace(/\/+$/,'');
-    conn.key = document.getElementById('c_key').value.trim();
-    guardaEscrever(CFG_LS, JSON.stringify(conn));
-    if(!temNuvem()){ ligarSync(); guardarSessao(null); return toast('Sincronização desligada'); }
+    const u = document.getElementById('c_url').value, k = document.getElementById('c_key').value;
+    if(!u.trim() || !k.trim()){
+      conn = {url:'', key:''}; guardaEscrever(CFG_LS, JSON.stringify(conn));
+      guardarSessao(null); ligarSync(); render();
+      return toast('Sincronização desligada');
+    }
     try{
-      const linha = await nuvemGet();
-      if(linha && linha.dados && (linha.ts||0) > (S.ts||0)){
-        S = Object.assign(VAZIO(), linha.dados); salvarLocal(); aplicarCfg();
-      }
-      ligarSync(); fechar(); render();
-      if(!sessao){
-        toast('Conectado! Agora crie sua conta de líder');
-        return abrirLogin('criar');
-      }
+      const linha = await conectarNuvem(u, k);
+      if(!sessao){ toast('Conectado! Agora crie sua conta de líder'); return abrirLogin('criar'); }
       if(!linha) await nuvemPut();
-      toast('Conectado! Agora todos veem o mesmo calendário');
+      mostrarLinkConfig(true);
     }catch(e){ toast('Não conectou — confira URL e chave'); badge('err','erro'); }
   };
 
